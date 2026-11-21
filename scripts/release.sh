@@ -4,6 +4,7 @@
 #   scripts/release.sh 1.0.1                    # notes generated from commits
 #   scripts/release.sh 1.0.1 notes.md           # notes from a Markdown file
 #   DRY_RUN=1 scripts/release.sh 1.0.1          # build + verify only, then undo the bump
+#   DRY_RUN=1 INSTALL=1 scripts/release.sh 1.0.1  # preview: build + install to /Applications, nothing committed
 #   INSTALL=1 scripts/release.sh 1.0.1          # also replace /Applications/LaunchApp.app
 #   PUBLISH=0 INSTALL=1 scripts/release.sh 1.0.1  # offline (office network): commit + tag
 #                                               # locally and install, no push / GitHub release
@@ -85,7 +86,21 @@ codesign -d -r- "$APP" 2>&1 | grep -qiE "certificate (root|leaf) = H\"$RELEASE_C
 [[ "$(lipo -archs "$APP/Contents/MacOS/LaunchApp")" == *x86_64* ]] || die "missing x86_64 slice"
 echo "    signed by release certificate, universal, $DMG sha256 $(shasum -a 256 "$DMG" | awk '{print $1}')"
 
+# Replaces the copy in /Applications with the build. Used by a real release and by a preview
+# (DRY_RUN=1 INSTALL=1).
+install_app() {
+    step "Installing to /Applications"
+    osascript -e 'quit app id "com.vuhpquang.launchapp"' >/dev/null 2>&1 || true
+    sleep 1
+    rm -rf /Applications/LaunchApp.app
+    ditto "$APP" /Applications/LaunchApp.app
+    xattr -dr com.apple.quarantine /Applications/LaunchApp.app 2>/dev/null || true
+    return 0
+}
+
 if [[ "$DRY_RUN" == "1" ]]; then
+    # DRY_RUN=1 INSTALL=1 = preview: the owner tries this build in /Applications before deciding to release.
+    if [[ "${INSTALL:-0}" == "1" ]]; then install_app; step "Preview installed (version bump reverted, nothing committed)."; fi
     step "Dry run — stopping before commit; version bump reverted. Artifacts are in build/."
     exit 0
 fi
@@ -106,14 +121,7 @@ if [[ "$PUBLISH" == "1" ]]; then
     fi
 fi
 
-if [[ "${INSTALL:-0}" == "1" ]]; then
-    step "Installing to /Applications"
-    osascript -e 'quit app id "com.vuhpquang.launchapp"' >/dev/null 2>&1 || true
-    sleep 1
-    rm -rf /Applications/LaunchApp.app
-    ditto "$APP" /Applications/LaunchApp.app
-    xattr -dr com.apple.quarantine /Applications/LaunchApp.app 2>/dev/null || true
-fi
+if [[ "${INSTALL:-0}" == "1" ]]; then install_app; fi
 
 step "Released LaunchApp $VERSION"
 if [[ "$PUBLISH" == "1" ]]; then
