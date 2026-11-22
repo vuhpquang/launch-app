@@ -36,6 +36,8 @@ Text fields and glass don't render in the offscreen snapshot (yellow boxes); eve
 **real** layout file (`~/Library/Application Support/LaunchApp/layout.json`).
 Tests use `LauncherModel(prefs:, persists: false)` — never let tests touch the real file.
 
+Design system: `DESIGN.md` (look, tokens, components, render recipe, known gaps). Read it before UI work.
+
 ## Layout
 
 - `Model/` — pure: `Layout` (pages of `.app(id)` / `.folder`), `AppCatalog` (scan + FSEvents),
