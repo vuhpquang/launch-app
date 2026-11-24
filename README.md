@@ -81,3 +81,7 @@ scripts/release.sh X.Y.Z notes.md  # full GitHub release (see CLAUDE.md)
 ```
 
 Requires macOS 26 and Xcode 26+.
+
+## License
+
+MIT. See [LICENSE](LICENSE).
