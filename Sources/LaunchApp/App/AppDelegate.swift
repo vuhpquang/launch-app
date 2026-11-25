@@ -69,6 +69,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             self.launcher.dismissLauncher(launching: true)
         }
 
+        // Switching Space (Ctrl-arrow, swipe) while the launcher is open leaves it behind on the
+        // old Space; close it there, so the next trigger opens it on the new one.
+        NSWorkspace.shared.notificationCenter.addObserver(forName: NSWorkspace.activeSpaceDidChangeNotification,
+                                                          object: nil, queue: .main) { [weak self] _ in
+            guard let self, self.launcher.isVisible, !self.launcher.window.isOnActiveSpace else { return }
+            self.launcher.dismissLauncher(launching: true)
+        }
+
         MainActor.assumeIsolated {
             Updater.shared.startAutomaticChecks()
             WhatsNewTracker.shared.evaluateLaunch()

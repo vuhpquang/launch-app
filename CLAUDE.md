@@ -67,7 +67,9 @@ with a default — add new fields to `Settings.init(from:)`.
 
 ## Window
 
-Borderless, level `dockWindow - 1` (Dock stays above, so drag-to-Dock works), all Spaces,
+Borderless, level `dockWindow - 1` (Dock stays above, so drag-to-Dock works), `.moveToActiveSpace`
+(opens on the active Space of the display under the pointer; never `.canJoinAllSpaces`, which got
+pinned to Desktop 1 with several displays × Desktops), closes when the Space changes,
 `autoHideMenuBar` while shown. InteractionView (on top of the NSHostingView) takes all mouse
 events except the search field, the folder title and dialogs. Losing key closes the launcher.
 

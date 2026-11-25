@@ -260,3 +260,16 @@ final class ImporterTests: XCTestCase {
         XCTAssertEqual(layout.pages.map { $0.map(\.id) }, [["com.apple.Notes", "com.apple.Safari"], ["com.apple.dt.Xcode"]])
     }
 }
+
+final class LauncherWindowSpacesTests: XCTestCase {
+    /// The launcher must open on the Space the user is on. A `.canJoinAllSpaces` window can end
+    /// up pinned to one Space (seen with 3 displays × 2 Desktops: still tagged sticky, but only
+    /// on Desktop 1) and showing it again never repairs that; `.moveToActiveSpace` re-places the
+    /// window on the active Space of its display every time it is ordered in.
+    func testLauncherMovesToActiveSpace() {
+        let b = LauncherWindowController.collectionBehavior
+        XCTAssertTrue(b.contains(.moveToActiveSpace))
+        XCTAssertFalse(b.contains(.canJoinAllSpaces))
+        XCTAssertTrue(b.contains(.fullScreenAuxiliary), "must still open over full-screen apps")
+    }
+}

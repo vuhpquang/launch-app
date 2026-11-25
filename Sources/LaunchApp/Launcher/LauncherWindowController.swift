@@ -1,6 +1,6 @@
 // Launcher/LauncherWindowController.swift
 // The launcher window: a borderless, transparent window just below the Dock (so the Dock
-// stays usable and icons can be dragged onto it), on every Space, over full-screen apps.
+// stays usable and icons can be dragged onto it), on the active Space, over full-screen apps.
 // Full-screen mode covers the screen under the pointer; window mode is a centred panel.
 //
 // InteractionView sits on top of the SwiftUI view and turns AppKit events into model
@@ -26,6 +26,14 @@ final class LauncherWindowController: NSObject, LauncherHost, NSWindowDelegate {
     private var dockDragActive = false
     var onOpenSettings: (() -> Void)?
 
+    /// Opens on the Space the user is on (of the display under the pointer), over full-screen
+    /// apps too. Not `.canJoinAllSpaces`: such a window can get pinned to one Space (3 displays
+    /// with 2 Desktops each: still tagged sticky, but only on Desktop 1), so opening it on
+    /// Desktop 2 showed nothing, and ordering it in again never repairs that.
+    /// `.moveToActiveSpace` places it on the active Space every time it is ordered in.
+    static let collectionBehavior: NSWindow.CollectionBehavior =
+        [.moveToActiveSpace, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+
     init(model: LauncherModel, prefs: Preferences = .shared) {
         self.model = model
         self.prefs = prefs
@@ -41,7 +49,7 @@ final class LauncherWindowController: NSObject, LauncherHost, NSWindowDelegate {
         w.backgroundColor = .clear
         w.hasShadow = false
         w.level = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.dockWindow)) - 1)
-        w.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        w.collectionBehavior = Self.collectionBehavior
         w.isReleasedWhenClosed = false
         w.animationBehavior = .none
         w.acceptsMouseMovedEvents = true
@@ -89,6 +97,9 @@ final class LauncherWindowController: NSObject, LauncherHost, NSWindowDelegate {
         // SwiftUI tree synchronously, which cost ~30 ms on every open.
         if model.compact != (s.displayMode == .window) { model.compact = s.displayMode == .window }
         if model.size != frame.size { model.size = frame.size }
+        // Still on screen from a hide that hasn't finished (e.g. the Space just changed):
+        // order it out so ordering it in moves it to the active Space.
+        if window.isVisible, !window.isOnActiveSpace { window.orderOut(nil) }
         if window.frame != frame { window.setFrame(frame, display: false) }
         // Icons are cached per size; the first scan ran before the screen size was known.
         IconCache.shared.preload(model.apps.values.map(\.url), points: model.metrics.iconSize)
