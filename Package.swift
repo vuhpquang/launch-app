@@ -20,6 +20,7 @@ let package = Package(
                 .product(name: "UpdaterKit", package: "app-shell"),
                 .product(name: "AboutKit", package: "app-shell"),
                 .product(name: "SettingsKit", package: "app-shell"),
+                .product(name: "TelemetryKit", package: "app-shell"),
             ],
             path: "Sources/LaunchApp",
             // Info.plist and the icon are copied into the .app by build.sh, not SPM.

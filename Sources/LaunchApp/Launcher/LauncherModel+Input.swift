@@ -130,6 +130,7 @@ extension LauncherModel {
                 guard let self, var press = self.input.press, press.mode == .none else { return }
                 press.longPressed = true
                 self.input.press = press
+                if !self.editing { Usage.opened("edit_mode") }
                 withAnimation(self.anim(0.3)) { self.editing = true }
             }
             input.longPress = work

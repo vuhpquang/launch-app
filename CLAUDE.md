@@ -61,6 +61,13 @@ Design system: `DESIGN.md` (look, tokens, components, render recipe, known gaps)
   in the app menu and the menu-bar menu after an update; About LaunchApp opens the shared About window). Fresh clone: `git submodule update --init`
   (build.sh / release.sh do it). Changing the shared code = change `vuhpquang/app-shell`, then
   `git -C Vendor/app-shell pull` here and commit the pointer (hub rule `.claude/rules/app-shell.md`).
+- Usage analytics: app-shell's `TelemetryKit` → Pulse (`source: "launch-app"`), set up by `Usage.configure()`
+  in `App/AppShell+LaunchApp.swift`. Entry points call `Usage.opened("<feature>", [fixed props])`: `launcher`
+  (`trigger`: hotkey, launchpad_key, pinch, hot_corner, dock, menu_bar, app_launch, mcp), `search`, `folder`,
+  `launch_app` (`from`: grid, folder, search, dock_menu), `edit_mode`, `make_folder`, `hide_apps`, `uninstall`,
+  `launchpad_import`, `sort_alphabetically`, `reset_layout`, `settings` (`pane`), `about`, `whats_new`,
+  `check_updates`, `mcp_<tool>`. Never app/folder names or search text. Debug builds send nothing;
+  `APPSHELL_TELEMETRY_LOG=1` prints the events.
 
 App IDs are bundle ids (or the path for duplicates/no bundle id). Settings decode every field
 with a default — add new fields to `Settings.init(from:)`.

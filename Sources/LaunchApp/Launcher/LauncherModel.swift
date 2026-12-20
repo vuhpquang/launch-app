@@ -273,6 +273,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func importLaunchpadLayout() {
+        Usage.opened("launchpad_import")
         do {
             let imported = try LaunchpadImporter.readSystemLayout()
             let hidden = Set(settings.hiddenApps)
@@ -289,6 +290,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func resetLayout() {
+        Usage.opened("reset_layout")
         let hidden = Set(settings.hiddenApps)
         let list = apps.values.filter { !hidden.contains($0.id) }
             .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
@@ -300,6 +302,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func sortAlphabetically() {
+        Usage.opened("sort_alphabetically")
         withAnimation(anim(0.4)) {
             layout.sortAlphabetically(capacity: settings.capacity, name: { self.name(of: $0) }, appName: { self.name(of: $0) })
             page = 0
@@ -389,6 +392,7 @@ final class LauncherModel: ObservableObject {
         let wasSearching = !old.trimmingCharacters(in: .whitespaces).isEmpty
         if isSearching {
             if !wasSearching {
+                Usage.opened("search")   // once per search, not per keystroke
                 mainPageBeforeSearch = page
                 openFolderID = nil
                 editing = false
@@ -427,6 +431,7 @@ final class LauncherModel: ObservableObject {
 
     func launch(_ appID: AppID) {
         guard let app = apps[appID] else { return }
+        Usage.opened("launch_app", ["from": isSearching ? "search" : openFolderID != nil ? "folder" : "grid"])
         AppActions.open(app, activate: settings.closeAfterLaunch)
         if settings.closeAfterLaunch { host?.dismissLauncher(launching: true) }
     }
@@ -447,6 +452,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func openFolder(_ id: String) {
+        Usage.opened("folder")
         withAnimation(.snappy(duration: 0.24 / max(0.25, settings.animationSpeed))) {
             openFolderID = id
             if folderPage != 0 { folderPage = 0 }
@@ -483,6 +489,7 @@ final class LauncherModel: ObservableObject {
     // MARK: - App commands
 
     func hide(_ appIDs: [AppID]) {
+        Usage.opened("hide_apps")
         var s = prefs.settings
         for id in appIDs where !s.hiddenApps.contains(id) { s.hiddenApps.append(id) }
         withAnimation(anim(0.3)) {
@@ -509,6 +516,7 @@ final class LauncherModel: ObservableObject {
     func makeFolder(from ids: [String]) {
         let appIDs = ids.filter { layout.item(id: $0).map { !$0.isFolder } ?? true }
         guard appIDs.count >= 1 else { return }
+        Usage.opened("make_folder")
         let name = AppActions.folderName(for: appIDs.compactMap { apps[$0] })
         withAnimation(anim(0.35)) {
             layout.makeFolder(appIDs, name: name)
@@ -551,6 +559,7 @@ final class LauncherModel: ObservableObject {
     }
 
     func confirmUninstall(_ appIDs: [AppID]) {
+        Usage.opened("uninstall")
         dialog = nil
         // Finder's password prompt opens below the launcher, so step aside first.
         if appIDs.compactMap({ apps[$0] }).contains(where: AppActions.needsAdmin) {

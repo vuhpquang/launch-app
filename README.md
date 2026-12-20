@@ -72,6 +72,14 @@ for work on page 1."*
 | ⌘, | settings |
 | ⎋ | close folder → clear search → leave edit mode → close |
 
+## Privacy
+
+LaunchApp shares anonymous usage data with `pulse.vuhpquang.com`: app launches, updates, and which
+features you use (how the launcher was opened, search, folders, layout tools, MCP tools), with the
+app version, macOS version and a random install id. It never sends app or folder names, search text
+or other content, and no IP address is stored. Turn it off in **Settings → Updates → Share anonymous
+usage data**.
+
 ## Build
 
 ```bash

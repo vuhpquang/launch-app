@@ -30,6 +30,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Usage.configure()
         model = LauncherModel(prefs: prefs)
         launcher = LauncherWindowController(model: model, prefs: prefs)
         launcher.onOpenSettings = { [weak self] in self?.showSettings() }
@@ -42,11 +43,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         model.refreshApps()
         appWatcher.watch(prefs.appSources)
 
-        hotCorner.onTrigger = { [weak self] in self?.launcher.toggle() }
-        keyTap.onTrigger = { [weak self] in self?.launcher.toggle() }
+        hotCorner.onTrigger = { [weak self] in self?.toggleLauncher(via: "hot_corner") }
+        keyTap.onTrigger = { [weak self] in self?.toggleLauncher(via: "launchpad_key") }
         pinch.onPinchIn = { [weak self] in
             guard let self, !self.launcher.isVisible else { return }
-            self.launcher.show()
+            self.showLauncher(via: "pinch")
         }
         pinch.onSpread = { [weak self] in
             guard let self, self.launcher.isVisible else { return }
@@ -85,9 +86,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Control socket for the MCP server (`LaunchApp mcp`).
         control = ControlServer { [weak self] cmd, args in
             guard let self else { throw ControlError("shutting down") }
+            // Only the fixed command names, never whatever a client sent.
+            if Self.mcpTools.contains(cmd) { Usage.opened("mcp_\(cmd)") }
             switch cmd {
             case "show_launcher":
-                if !self.launcher.isVisible { self.launcher.show() }
+                if !self.launcher.isVisible { self.showLauncher(via: "mcp") }
                 return ["visible": true]
             case "hide_launcher":
                 self.launcher.dismissLauncher(launching: false)
@@ -166,8 +169,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Opened by hand (not at login): show the launcher right away, like clicking Launchpad.
         if !isLaunchedAtLogin, !CommandLine.arguments.contains("--background") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self.launcher.show() }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { self.showLauncher(via: "app_launch") }
         }
+    }
+
+    /// MCP tools whose calls are counted (`feature_opened {feature: "mcp_<tool>"}`).
+    static let mcpTools = Set(LauncherModel.controlCommands + ["show_launcher", "hide_launcher"])
+
+    /// Opens the launcher and counts how it was opened (`feature_opened {feature: "launcher", trigger}`).
+    func showLauncher(via trigger: String) {
+        Usage.opened("launcher", ["trigger": trigger])
+        launcher.show()
+    }
+
+    /// Toggles the launcher; only opening it is counted.
+    func toggleLauncher(via trigger: String) {
+        if launcher.isVisible { launcher.dismissLauncher(launching: false) } else { showLauncher(via: trigger) }
     }
 
     func applicationWillTerminate(_ notification: Notification) {
@@ -195,7 +212,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if old?.hotKeyEnabled != s.hotKeyEnabled || old?.hotKey != s.hotKey {
             if s.hotKeyEnabled, let combo = s.hotKey {
-                GlobalHotKey.shared.register(combo) { [weak self] in self?.launcher.toggle() }
+                GlobalHotKey.shared.register(combo) { [weak self] in self?.toggleLauncher(via: "hotkey") }
             } else {
                 GlobalHotKey.shared.unregister()
             }
@@ -227,7 +244,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         // Clicking the Dock icon toggles the launcher, like Launchpad's.
-        if Date().timeIntervalSince(launchedAt) > 1 { launcher.toggle() }
+        if Date().timeIntervalSince(launchedAt) > 1 { toggleLauncher(via: "dock") }
         return false
     }
 
@@ -270,6 +287,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func openFromMenu(_ sender: NSMenuItem) {
         guard let id = sender.representedObject as? AppID, let app = model.apps[id] else { return }
+        Usage.opened("launch_app", ["from": "dock_menu"])
         AppActions.open(app)
     }
 
@@ -297,7 +315,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let event = NSApp.currentEvent
         if event?.type == .rightMouseUp || event?.modifierFlags.contains(.control) == true {
             let menu = NSMenu.build([
-                MenuEntry(title: "Open LaunchApp", symbol: "square.grid.3x3") { [weak self] in self?.launcher.show() },
+                MenuEntry(title: "Open LaunchApp", symbol: "square.grid.3x3") { [weak self] in
+                    self?.showLauncher(via: "menu_bar")
+                },
                 MenuEntry(title: "Settings…", symbol: "gearshape") { [weak self] in self?.showSettings() },
                 MenuEntry(title: "Check for Updates…", symbol: "arrow.down.circle") { [weak self] in
                     self?.checkUpdates()
@@ -310,7 +330,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             statusItem?.button?.performClick(nil)
             statusItem?.menu = nil
         } else {
-            launcher.toggle()
+            toggleLauncher(via: "menu_bar")
         }
     }
 
@@ -318,6 +338,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func showSettings(pane: SettingsPane = .general) {
         if launcher.isVisible { launcher.dismissLauncher(launching: true) }
+        Usage.opened("settings", ["pane": pane.rawValue])
         SettingsState.shared.pane = pane
         if settingsWindow == nil {
             let w = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 720, height: 540),
@@ -428,6 +449,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     #endif
 
     @objc private func showAbout() {
+        Usage.opened("about")
         if launcher.isVisible { launcher.dismissLauncher(launching: true) }
         MainActor.assumeIsolated {
             AboutWindow.show(app: .launchApp, updater: .shared) { [weak self] in self?.showWhatsNew() }
@@ -435,12 +457,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
     @objc private func openSettingsAction() { showSettings() }
     @objc private func checkUpdates() {
+        Usage.opened("check_updates")
         showSettings(pane: .updates)
         MainActor.assumeIsolated { Updater.shared.check(userInitiated: true) }
     }
 
     /// Release notes of the running version; clears the "What's New in X" menu item.
     @objc func showWhatsNew() {
+        Usage.opened("whats_new")
         if launcher.isVisible { launcher.dismissLauncher(launching: true) }
         MainActor.assumeIsolated {
             let app = AppIdentity.launchApp
